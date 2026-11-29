@@ -57,4 +57,5 @@
     <dimen name="margen_barra_inferior">16dp</dimen>
     <dimen name="texto_pequeno">12sp</dimen>
     <dimen name="grosor_seleccion_tema">3dp</dimen>
+    <dimen name="filtros_separacion_horizontal">0dp</dimen>
 </resources>

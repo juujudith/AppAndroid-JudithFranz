@@ -12,4 +12,14 @@ fun TextInputLayout.limpiarErrorAlEscribir() {
     }
 }
 
+// Pone o quita el error; al quitarlo cierra el hueco como antes
+fun TextInputLayout.mostrarError(texto: String?) {
+    if (texto != null) {
+        error = texto
+    } else if (error != null) {
+        error = null
+        isErrorEnabled = false
+    }
+}
+
 fun TextInputLayout.texto(): String = editText?.text?.toString().orEmpty()

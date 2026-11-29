@@ -42,16 +42,19 @@ class MainActivity : AppCompatActivity() {
 
         val tilEmail = findViewById<TextInputLayout>(R.id.tilEmail)
         val tilPassword = findViewById<TextInputLayout>(R.id.tilPassword)
-        tilEmail.limpiarErrorAlEscribir()
-        tilPassword.limpiarErrorAlEscribir()
-        tilEmail.editText?.doAfterTextChanged { viewModel.borrarErrorEmail() }
-        tilPassword.editText?.doAfterTextChanged { viewModel.borrarErrorPassword() }
         observarViewModel(tilEmail, tilPassword)
         findViewById<Button>(R.id.btnLogin).setOnClickListener { entrar() }
 
         findViewById<TextView>(R.id.tvAyuda).setOnClickListener {
             startActivity(Intent(this, AyudaActivity::class.java))
         }
+    }
+
+    // Los watchers van aquí: al girar, Android ya ha restaurado el texto y no borra los errores
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        findViewById<TextInputLayout>(R.id.tilEmail).editText?.doAfterTextChanged { viewModel.borrarErrorEmail() }
+        findViewById<TextInputLayout>(R.id.tilPassword).editText?.doAfterTextChanged { viewModel.borrarErrorPassword() }
     }
 
     private fun configurarSplash(
@@ -100,10 +103,10 @@ class MainActivity : AppCompatActivity() {
     // Escucha lo que dice el ViewModel
     private fun observarViewModel(tilEmail: TextInputLayout, tilPassword: TextInputLayout) {
         viewModel.errorEmail.observe(this) { id ->
-            tilEmail.error = id?.let { getString(it) }
+            tilEmail.mostrarError(id?.let { getString(it) })
         }
         viewModel.errorPassword.observe(this) { id ->
-            tilPassword.error = id?.let { getString(it) }
+            tilPassword.mostrarError(id?.let { getString(it) })
         }
         viewModel.loginCorrecto.observe(this) { correcto ->
             if (correcto) {
@@ -123,7 +126,11 @@ class MainActivity : AppCompatActivity() {
 
         viewModel.entrar(email, password)
 
-        val primerError = listOf(tilEmail, tilPassword).firstOrNull { it.error != null }
+        val primerError = when (viewModel.primerCampoConError()) {
+            CampoLogin.EMAIL -> tilEmail
+            CampoLogin.PASSWORD -> tilPassword
+            null -> null
+        }
         if (primerError != null) {
             mostrarJuntos(primerError, findViewById(R.id.btnLogin))
         }

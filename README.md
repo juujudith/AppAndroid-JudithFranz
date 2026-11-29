@@ -46,10 +46,10 @@ La app tiene dos barras. Las dos están programadas en un `object` de Kotlin, pa
 
 ### Barra inferior (`BarraInferior.kt`)
 
-1. En vertical es un `BottomNavigationView` dentro de una tarjeta redonda (`barra_inferior.xml`).
-2. En horizontal usamos un `NavigationRailView` al lado izquierdo (`layout-land/barra_inferior.xml`). Así la lista tiene más alto.
-3. Los dos tienen el mismo id (`bottomNav`) y el mismo menú (`menu_bottom.xml`) con tres botones: Home, Escáner y Ajustes.
-4. En el código lo buscamos como `NavigationBarView`, que es la clase padre de los dos. Así el mismo código sirve para vertical y horizontal.
+1. Es un `BottomNavigationView` dentro de una tarjeta redonda (`barra_inferior.xml`).
+2. Es la misma en vertical y en horizontal. En horizontal tiene los iconos más pequeños.
+3. Su id es `bottomNav` y usa el menú `menu_bottom.xml` con tres botones: Home, Escáner y Ajustes.
+4. En el código la buscamos como `NavigationBarView`, que es la clase padre de `BottomNavigationView`.
 5. `configurar(activity, seleccionado)` marca el botón de la pantalla actual y pone el listener. El listener devuelve `true` cuando maneja el botón, y cada vez que la pantalla vuelve a primer plano se marca otra vez su botón, para que no se quede marcado otro.
 6. Al pulsar otro botón se abre esa pantalla con `FLAG_ACTIVITY_CLEAR_TOP` y `FLAG_ACTIVITY_SINGLE_TOP`.
 7. Si la pantalla actual no es Home, se cierra con `finish()`. Así no se apilan pantallas.
@@ -91,15 +91,19 @@ Paso a paso:
 
 El diálogo y la Snackbar están en `BorradoCarta.kt`, así todas las pantallas borran igual.
 Cuando se borra desde el Detalle, el Detalle se cierra con `finish()` y la pantalla de la que venías (Home, Repetidas o Escáner) enseña la Snackbar.
-La Snackbar solo se pega a la barra inferior si es la de abajo y se ve. En horizontal (barra lateral) o con el teclado abierto sale sin anclar.
+La Snackbar solo se pega a la barra inferior si se ve. Con el teclado abierto sale sin anclar.
 
 La pantalla Repetidas tiene su propio adapter (`RepetidaAdapter`) con su propio holder y su propia fila (`item_repetida.xml`).
 
 El buscador y los desplegables usan `FiltroCartas.filtrar()`. Es una función sin nada de Android, y por eso tiene tests.
 Si el filtro no encuentra nada, sale un mensaje en vez de la lista vacía.
 
-En horizontal hay layouts propios (`layout-land`) para Home, Detalle, Editar, Ayuda, Escáner y Ajustes.
-Por ejemplo, en Detalle la imagen va a la izquierda y los datos y botones a la derecha.
+Cada pantalla tiene un solo layout (carpeta `layout`) que sirve para vertical y horizontal:
+
+- El contenido va en un `ScrollView` o en un `RecyclerView`, así nada se pierde cuando hay poco alto.
+- En `values-land` cambian algunas medidas (por ejemplo, imágenes más pequeñas) y las columnas de las rejillas.
+- En Home los filtros van en dos filas en vertical y en una fila en horizontal (`orientacion_filtros`).
+
 El filtro se mantiene al girar el móvil.
 
 ## Añadir, modificar y borrar
@@ -110,6 +114,33 @@ El filtro se mantiene al girar el móvil.
 - Borrar se puede hacer desde el detalle o desde la lista. Siempre pide confirmación, escribe un `Log.d` y enseña la Snackbar con Deshacer.
 - Para ver los logs: Logcat en Android Studio, filtrando por `HomeActivity`, `CardActivity`, `EditarCartaActivity`, `EscanerActivity` o `BorradoCarta` (al deshacer).
 - Todo pasa por `CartasRepositorio`. Las cartas se guardan como JSON con `CartasJson` en SharedPreferences.
+
+## ViewModel y LiveData (MVVM)
+
+El login y el registro usan el patrón MVVM. La Activity solo pinta la pantalla y el ViewModel decide si los datos están bien.
+
+1. **`LoginViewModel`** y **`RegisterViewModel`** heredan de `ViewModel`. Así los datos no se pierden al girar el móvil.
+2. Dentro hay `MutableLiveData` **privados** (`_errorEmail`, `_loginCorrecto`...). Solo el ViewModel puede cambiarlos.
+3. Fuera se enseñan como `LiveData` **públicos** (`errorEmail`, `loginCorrecto`...). La Activity solo puede leerlos.
+4. Los errores son `Int?`: el id del texto en `strings.xml`, o `null` si el campo está bien. Así el ViewModel no necesita `Context`.
+5. La Activity coge el ViewModel con `by viewModels()` y se suscribe con `observe(this) { ... }`. Cuando el valor cambia, el campo se pone en rojo o se quita el error.
+6. Cuando el login sale bien, la Activity abre Home; cuando el registro sale bien, enseña un Toast y vuelve al login con `finish()`. En los dos casos llama antes a `loginConsumido()` / `registroConsumido()`. Así, si se gira el móvil, no se repite la acción.
+7. Al escribir en un campo se borra su error (`borrarErrorEmail()`, etc.), también a través del ViewModel.
+8. El email se comprueba con `esEmailValido()` (`Validaciones.kt`), una función con Regex sin nada de Android. Así se puede probar en un test.
+9. `primerCampoConError()` dice cuál es el primer campo con error (`CampoLogin` / `CampoRegistro`). La Activity lo usa para hacer scroll hasta ese campo con `mostrarJuntos`.
+10. Los `doAfterTextChanged` se ponen en `onPostCreate` y no en `onCreate`. Al girar, Android restaura el texto de los campos después de `onCreate`, y eso borraría los errores que el ViewModel ha guardado.
+
+Qué comprueba cada campo:
+
+| Pantalla | Campo | Regla | Texto de error |
+|---|---|---|---|
+| Login y Registro | Email | Obligatorio y con formato de email | `error_campo_obligatorio`, `error_email_invalido` |
+| Login | Contraseña | Obligatoria | `error_campo_obligatorio` |
+| Registro | Nombre | Obligatorio | `error_campo_obligatorio` |
+| Registro | Contraseña | Obligatoria y de 6 caracteres o más | `error_campo_obligatorio`, `error_password_corta` |
+| Registro | Confirmar | Obligatoria e igual a la contraseña | `error_campo_obligatorio`, `error_password_distinta` |
+
+Solo se comprueba el formato de los datos: no hay servidor ni base de datos de usuarios, así que el registro no guarda nada y el login acepta cualquier email válido con una contraseña.
 
 ## Splash
 
@@ -194,6 +225,8 @@ En `app/src/test` hay tests unitarios que no necesitan emulador:
 - `CartaTest`: `copy`, `conTengo` y `conCantidad`.
 - `FiltroCartasTest`: buscar por nombre y por código, filtrar por rareza y por las que tienes o te faltan.
 - `CartasJsonTest`: pasar las cartas a JSON y volver, leer el catálogo y leer un JSON viejo al que le faltan campos.
+- `LoginViewModelTest` y `RegisterViewModelTest`: campos vacíos, email inválido, contraseña corta, contraseñas distintas, datos correctos, que el evento se consuma, que `borrarError...` quite solo su error y que `primerCampoConError()` devuelva el campo correcto. Usan `InstantTaskExecutorRule` (`androidx.arch.core:core-testing`) para que `LiveData` funcione sin emulador.
+- `ValidacionesTest`: `esEmailValido()` con email vacío, con espacios, sin dominio completo y correcto.
 
 Para que `CartasJsonTest` funcione sin emulador añadimos `org.json` solo para los tests (`testImplementation`).
 

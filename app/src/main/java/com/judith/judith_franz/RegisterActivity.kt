@@ -30,14 +30,17 @@ class RegisterActivity : AppCompatActivity() {
             finish()
         }
 
-        listOf(R.id.tilNombre, R.id.tilEmailRegistro, R.id.tilPasswordRegistro, R.id.tilConfirmarPassword)
-            .forEach { findViewById<TextInputLayout>(it).limpiarErrorAlEscribir() }
+        observarViewModel()
+        findViewById<Button>(R.id.btnRegistro).setOnClickListener { registrar() }
+    }
+
+    // Los watchers van aquí: al girar, Android ya ha restaurado el texto y no borra los errores
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
         findViewById<TextInputLayout>(R.id.tilNombre).editText?.doAfterTextChanged { viewModel.borrarErrorNombre() }
         findViewById<TextInputLayout>(R.id.tilEmailRegistro).editText?.doAfterTextChanged { viewModel.borrarErrorEmail() }
         findViewById<TextInputLayout>(R.id.tilPasswordRegistro).editText?.doAfterTextChanged { viewModel.borrarErrorPassword() }
         findViewById<TextInputLayout>(R.id.tilConfirmarPassword).editText?.doAfterTextChanged { viewModel.borrarErrorConfirmar() }
-        observarViewModel()
-        findViewById<Button>(R.id.btnRegistro).setOnClickListener { registrar() }
     }
 
     // Escucha lo que dice el ViewModel
@@ -47,10 +50,10 @@ class RegisterActivity : AppCompatActivity() {
         val tilPassword = findViewById<TextInputLayout>(R.id.tilPasswordRegistro)
         val tilConfirmar = findViewById<TextInputLayout>(R.id.tilConfirmarPassword)
 
-        viewModel.errorNombre.observe(this) { id -> tilNombre.error = id?.let { getString(it) } }
-        viewModel.errorEmail.observe(this) { id -> tilEmail.error = id?.let { getString(it) } }
-        viewModel.errorPassword.observe(this) { id -> tilPassword.error = id?.let { getString(it) } }
-        viewModel.errorConfirmar.observe(this) { id -> tilConfirmar.error = id?.let { getString(it) } }
+        viewModel.errorNombre.observe(this) { id -> tilNombre.mostrarError(id?.let { getString(it) }) }
+        viewModel.errorEmail.observe(this) { id -> tilEmail.mostrarError(id?.let { getString(it) }) }
+        viewModel.errorPassword.observe(this) { id -> tilPassword.mostrarError(id?.let { getString(it) }) }
+        viewModel.errorConfirmar.observe(this) { id -> tilConfirmar.mostrarError(id?.let { getString(it) }) }
         viewModel.registroCorrecto.observe(this) { correcto ->
             if (correcto) {
                 viewModel.registroConsumido()
@@ -74,7 +77,13 @@ class RegisterActivity : AppCompatActivity() {
 
         viewModel.registrar(nombre, email, password, confirmar)
 
-        val primerError = listOf(tilNombre, tilEmail, tilPassword, tilConfirmar).firstOrNull { it.error != null }
+        val primerError = when (viewModel.primerCampoConError()) {
+            CampoRegistro.NOMBRE -> tilNombre
+            CampoRegistro.EMAIL -> tilEmail
+            CampoRegistro.PASSWORD -> tilPassword
+            CampoRegistro.CONFIRMAR -> tilConfirmar
+            null -> null
+        }
         if (primerError != null) {
             mostrarJuntos(primerError, findViewById(R.id.btnRegistro))
         }

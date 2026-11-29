@@ -45,4 +45,45 @@ class LoginViewModelTest {
         viewModel.loginConsumido()
         assertFalse(viewModel.loginCorrecto.value!!)
     }
+
+    @Test
+    fun borrarErrorEmail_solo_borra_email() {
+        viewModel.entrar("", "")
+        viewModel.borrarErrorEmail()
+        assertNull(viewModel.errorEmail.value)
+        assertEquals(R.string.error_campo_obligatorio, viewModel.errorPassword.value)
+    }
+
+    @Test
+    fun borrarErrorPassword_solo_borra_password() {
+        viewModel.entrar("", "")
+        viewModel.borrarErrorPassword()
+        assertNull(viewModel.errorPassword.value)
+        assertEquals(R.string.error_campo_obligatorio, viewModel.errorEmail.value)
+    }
+
+    @Test
+    fun primerCampoConError_camposVacios_es_email() {
+        viewModel.entrar("", "")
+        assertEquals(CampoLogin.EMAIL, viewModel.primerCampoConError())
+    }
+
+    @Test
+    fun primerCampoConError_soloPassword_es_password() {
+        viewModel.entrar("franz@iticbcn.cat", "")
+        assertEquals(CampoLogin.PASSWORD, viewModel.primerCampoConError())
+    }
+
+    @Test
+    fun primerCampoConError_trasBorrarEmail_es_password() {
+        viewModel.entrar("", "")
+        viewModel.borrarErrorEmail()
+        assertEquals(CampoLogin.PASSWORD, viewModel.primerCampoConError())
+    }
+
+    @Test
+    fun primerCampoConError_sinErrores_es_null() {
+        viewModel.entrar("franz@iticbcn.cat", "123456")
+        assertNull(viewModel.primerCampoConError())
+    }
 }
