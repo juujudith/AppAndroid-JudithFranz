@@ -5,8 +5,6 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 
 class LoginViewModel : ViewModel() {
-
-    // Las MutableLiveData solo las cambia el ViewModel
     private val _errorEmail = MutableLiveData<Int?>()
     private val _errorPassword = MutableLiveData<Int?>()
     private val _loginCorrecto = MutableLiveData(false)

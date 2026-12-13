@@ -14,6 +14,7 @@ import android.widget.ImageButton
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -23,7 +24,6 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-// Pantalla principal
 class HomeActivity : AppCompatActivity() {
 
     companion object {
@@ -35,6 +35,8 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var etFiltro: EditText
     private lateinit var spinnerRareza: Spinner
     private lateinit var spinnerTengo: Spinner
+
+    private val viewModel: HomeViewModel by viewModels()
 
     private val adapter = CartaAdapter(
         alPulsar = { carta -> abrirDetalle(carta) },
@@ -75,14 +77,33 @@ class HomeActivity : AppCompatActivity() {
         ItemTouchHelper(DeslizarParaEliminar()).attachToRecyclerView(rvCartas)
 
         configurarFiltros()
+        observarViewModel()
     }
 
     override fun onResume() {
         super.onResume()
         etFiltro.clearFocus()
         ocultarTeclado()
-        refrescar()
-        BorradoCarta.mostrarAvisoPendiente(this, findViewById(R.id.main)) { refrescar() }
+        viewModel.refrescar()
+        BorradoCarta.tomarPendiente()?.let { viewModel.avisarBorrado(it) }
+    }
+
+    // Escucha lo que dice el ViewModel
+    private fun observarViewModel() {
+        viewModel.cartas.observe(this) { lista ->
+            adapter.submitList(lista)
+            val vacia = lista.isEmpty()
+            tvVacio.visibility = if (vacia) View.VISIBLE else View.GONE
+            rvCartas.visibility = if (vacia) View.GONE else View.VISIBLE
+        }
+        viewModel.cartaEliminada.observe(this) { borrada ->
+            if (borrada != null) {
+                viewModel.avisoMostrado()
+                BorradoCarta.mostrarAviso(this, findViewById(R.id.main), borrada) {
+                    viewModel.deshacer(borrada)
+                }
+            }
+        }
     }
 
     // Filtros de la lista
@@ -91,7 +112,7 @@ class HomeActivity : AppCompatActivity() {
         spinnerRareza = findViewById(R.id.spinnerFiltroRareza)
         spinnerTengo = findViewById(R.id.spinnerFiltroTengo)
 
-        etFiltro.doAfterTextChanged { refrescar() }
+        etFiltro.doAfterTextChanged { viewModel.cambiarTexto(it?.toString().orEmpty()) }
         etFiltro.setOnEditorActionListener { _, accion, _ ->
             if (accion == EditorInfo.IME_ACTION_SEARCH) {
                 buscarYCerrarTeclado()
@@ -102,45 +123,33 @@ class HomeActivity : AppCompatActivity() {
         }
         findViewById<ImageButton>(R.id.btnBuscarFiltro).setOnClickListener { buscarYCerrarTeclado() }
 
-        val alCambiar = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                refrescar()
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        // La posición 0 de rareza es "todas"
+        spinnerRareza.onItemSelectedListener = alElegir { posicion ->
+            val rareza = if (posicion <= 0) null else spinnerRareza.selectedItem?.toString()
+            viewModel.cambiarRareza(rareza)
         }
-        spinnerRareza.onItemSelectedListener = alCambiar
-        spinnerTengo.onItemSelectedListener = alCambiar
+        spinnerTengo.onItemSelectedListener = alElegir { posicion ->
+            viewModel.cambiarPosesion(posicion)
+        }
+    }
+
+    private fun alElegir(accion: (Int) -> Unit) = object : AdapterView.OnItemSelectedListener {
+        override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+            accion(position)
+        }
+
+        override fun onNothingSelected(parent: AdapterView<*>?) {}
     }
 
     private fun buscarYCerrarTeclado() {
         etFiltro.clearFocus()
         ocultarTeclado()
-        refrescar()
+        viewModel.cambiarTexto(etFiltro.text?.toString().orEmpty())
     }
 
     private fun ocultarTeclado() {
         WindowCompat.getInsetsController(window, window.decorView)
             .hide(WindowInsetsCompat.Type.ime())
-    }
-
-    private fun refrescar() {
-        if (!::etFiltro.isInitialized) return
-        val rareza = if (spinnerRareza.selectedItemPosition <= 0) {
-            null
-        } else {
-            spinnerRareza.selectedItem?.toString()
-        }
-        val filtradas = FiltroCartas.filtrar(
-            CartasRepositorio.todas(),
-            etFiltro.text?.toString().orEmpty(),
-            rareza,
-            spinnerTengo.selectedItemPosition
-        )
-        adapter.submitList(filtradas)
-        val vacia = filtradas.isEmpty()
-        tvVacio.visibility = if (vacia) View.VISIBLE else View.GONE
-        rvCartas.visibility = if (vacia) View.GONE else View.VISIBLE
     }
 
     private fun abrirDetalle(carta: Carta) {
@@ -174,16 +183,11 @@ class HomeActivity : AppCompatActivity() {
             .show()
     }
 
-    // Borra la carta
+    // Pide al ViewModel que borre; la Snackbar sale al observar cartaEliminada
     private fun eliminar(carta: Carta) {
-        val posicion = CartasRepositorio.eliminar(carta.codigo)
-        if (posicion == -1) {
-            refrescar()
-            return
+        if (viewModel.eliminar(carta)) {
+            Log.d(TAG, "Carta eliminada: ${carta.codigo} (${carta.nombre})")
         }
-        Log.d(TAG, "Carta eliminada: ${carta.codigo} (${carta.nombre})")
-        refrescar()
-        BorradoCarta.mostrarAviso(this, findViewById(R.id.main), carta, posicion) { refrescar() }
     }
 
     private inner class DeslizarParaEliminar :

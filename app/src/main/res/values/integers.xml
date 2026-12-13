@@ -4,6 +4,4 @@
     <integer name="tiempo_minimo_splash">700</integer>
     <integer name="columnas_cartas">2</integer>
     <integer name="columnas_temas">2</integer>
-    <!-- 1 = filtros en dos filas -->
-    <integer name="orientacion_filtros">1</integer>
 </resources>

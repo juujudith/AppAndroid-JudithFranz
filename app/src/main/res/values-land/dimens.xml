@@ -12,5 +12,4 @@
     <dimen name="alto_logo_ayuda">150dp</dimen>
     <dimen name="alto_logo_preview_tema">24dp</dimen>
     <dimen name="alto_carta_preview_tema">36dp</dimen>
-    <dimen name="filtros_separacion_horizontal">4dp</dimen>
 </resources>

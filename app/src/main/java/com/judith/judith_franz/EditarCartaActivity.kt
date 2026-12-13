@@ -11,6 +11,7 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -18,7 +19,6 @@ import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputLayout
 import java.util.Locale
 
-// Editar carta
 class EditarCartaActivity : AppCompatActivity() {
 
     companion object {
@@ -26,7 +26,7 @@ class EditarCartaActivity : AppCompatActivity() {
         private const val TAG = "EditarCartaActivity"
     }
 
-    private var cartaOriginal: Carta? = null
+    private val viewModel: EditarCartaViewModel by viewModels()
     private var sincronizando = false
 
     private lateinit var etNombre: EditText
@@ -53,11 +53,11 @@ class EditarCartaActivity : AppCompatActivity() {
         etEdicion = findViewById(R.id.etEdicionCarta)
         swTengo = findViewById(R.id.swTengoEditar)
 
-        val modoAnadir = intent.getBooleanExtra(EXTRA_MODO_ANADIR, false)
-        val carta = intent.getStringExtra(CardActivity.EXTRA_CODIGO)?.let { CartasRepositorio.buscar(it) }
-
-        cartaOriginal = if (modoAnadir) null else carta
-        val original = cartaOriginal
+        viewModel.iniciar(
+            codigo = intent.getStringExtra(CardActivity.EXTRA_CODIGO),
+            modoAnadir = intent.getBooleanExtra(EXTRA_MODO_ANADIR, false)
+        )
+        val original = viewModel.cartaOriginal.value
         if (original == null) {
             barra.setTitle(R.string.anadir_titulo)
         } else {
@@ -82,13 +82,45 @@ class EditarCartaActivity : AppCompatActivity() {
             }
         }
 
-        listOf(R.id.tilNombreCarta, R.id.tilCodigoCarta, R.id.tilRarezaCarta, R.id.tilCantidadCarta)
-            .forEach { findViewById<TextInputLayout>(it).limpiarErrorAlEscribir() }
-
         sincronizarCantidadYTengo()
+        observarViewModel()
 
         findViewById<Button>(R.id.btnCancelarEditar).setOnClickListener { finish() }
         findViewById<Button>(R.id.btnGuardarCarta).setOnClickListener { guardar() }
+    }
+
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        CampoCarta.entries.forEach { campo ->
+            campoDe(campo).editText?.doAfterTextChanged { viewModel.borrarError(campo) }
+        }
+    }
+
+    private fun campoDe(campo: CampoCarta): TextInputLayout = findViewById(
+        when (campo) {
+            CampoCarta.NOMBRE -> R.id.tilNombreCarta
+            CampoCarta.CODIGO -> R.id.tilCodigoCarta
+            CampoCarta.RAREZA -> R.id.tilRarezaCarta
+            CampoCarta.CANTIDAD -> R.id.tilCantidadCarta
+        }
+    )
+
+    private fun observarViewModel() {
+        val errores = mapOf(
+            CampoCarta.NOMBRE to viewModel.errorNombre,
+            CampoCarta.CODIGO to viewModel.errorCodigo,
+            CampoCarta.RAREZA to viewModel.errorRareza,
+            CampoCarta.CANTIDAD to viewModel.errorCantidad
+        )
+        errores.forEach { (campo, error) ->
+            error.observe(this) { id -> campoDe(campo).mostrarError(id?.let { getString(it) }) }
+        }
+        viewModel.cartaGuardada.observe(this) { guardada ->
+            if (guardada != null) {
+                viewModel.guardadoConsumido()
+                terminar(guardada)
+            }
+        }
     }
 
     private fun sincronizarCantidadYTengo() {
@@ -112,61 +144,25 @@ class EditarCartaActivity : AppCompatActivity() {
         }
     }
 
-    // Guarda la carta
     private fun guardar() {
-        val tilNombre = findViewById<TextInputLayout>(R.id.tilNombreCarta)
-        val tilCodigo = findViewById<TextInputLayout>(R.id.tilCodigoCarta)
-        val tilRareza = findViewById<TextInputLayout>(R.id.tilRarezaCarta)
-        val tilCantidad = findViewById<TextInputLayout>(R.id.tilCantidadCarta)
-
-        val nombre = etNombre.text.toString().trim()
-        val codigo = etCodigo.text.toString().trim().uppercase()
-        val rareza = actvRareza.text.toString().trim()
-        val cantidad = etCantidad.text.toString().toIntOrNull()
-
-        tilNombre.error = if (nombre.isEmpty()) getString(R.string.error_campo_obligatorio) else null
-        tilCodigo.error = if (codigo.isEmpty()) getString(R.string.error_campo_obligatorio) else null
-        tilRareza.error = if (rareza.isEmpty()) getString(R.string.error_campo_obligatorio) else null
-        tilCantidad.error = if (cantidad == null || cantidad < 0) {
-            getString(R.string.error_cantidad_invalida)
-        } else {
-            null
-        }
-
-        val primerError = listOf(tilNombre, tilCodigo, tilRareza, tilCantidad).firstOrNull { it.error != null }
-        if (primerError != null || cantidad == null) {
-            primerError?.mostrarEnPantalla()
-            return
-        }
-
-        val base = Carta(
-            codigo = codigo,
-            nombre = nombre,
-            rareza = rareza,
-            edicion = etEdicion.text.toString().trim(),
-            tengo = swTengo.isChecked,
-            cantidad = cantidad,
-            imagenUrl = cartaOriginal?.imagenUrl ?: "",
-            horizontal = cartaOriginal?.horizontal ?: false
+        viewModel.guardar(
+            nombre = etNombre.text.toString(),
+            codigo = etCodigo.text.toString(),
+            rareza = actvRareza.text.toString(),
+            cantidadTexto = etCantidad.text.toString(),
+            edicion = etEdicion.text.toString(),
+            tengo = swTengo.isChecked
         )
-        val carta = base.conCantidad(if (swTengo.isChecked) maxOf(1, cantidad) else cantidad)
+        viewModel.primerCampoConError()?.let { campoDe(it).mostrarEnPantalla() }
+    }
 
-        val original = cartaOriginal
-        if (original == null) {
-            if (!CartasRepositorio.anadir(carta)) {
-                tilCodigo.error = getString(R.string.error_codigo_repetido)
-                tilCodigo.mostrarEnPantalla()
-                return
-            }
+    private fun terminar(guardada: CartaGuardada) {
+        val carta = guardada.carta
+        if (guardada.esNueva) {
             Log.d(TAG, "Carta añadida: ${carta.codigo} (${carta.nombre})")
             Toast.makeText(this, R.string.carta_anadida, Toast.LENGTH_SHORT).show()
         } else {
-            if (!CartasRepositorio.modificar(original.codigo, carta)) {
-                tilCodigo.error = getString(R.string.error_codigo_repetido)
-                tilCodigo.mostrarEnPantalla()
-                return
-            }
-            Log.d(TAG, "Carta modificada: ${original.codigo} -> ${carta.codigo} (${carta.nombre})")
+            Log.d(TAG, "Carta modificada: ${guardada.codigoOriginal} -> ${carta.codigo} (${carta.nombre})")
             Toast.makeText(this, R.string.carta_modificada, Toast.LENGTH_SHORT).show()
         }
         setResult(Activity.RESULT_OK, Intent().putExtra(CardActivity.EXTRA_CODIGO, carta.codigo))

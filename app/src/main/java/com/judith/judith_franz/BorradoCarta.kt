@@ -7,11 +7,14 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 
+// Carta borrada y la posición donde estaba, para poder deshacer
+data class CartaBorrada(val carta: Carta, val posicion: Int)
+
 object BorradoCarta {
 
     private const val TAG = "BorradoCarta"
 
-    private var pendiente: Pair<Carta, Int>? = null
+    private var pendiente: CartaBorrada? = null
 
     fun confirmar(
         activity: AppCompatActivity,
@@ -34,28 +37,34 @@ object BorradoCarta {
             .show()
     }
 
-    fun dejarAviso(carta: Carta, posicion: Int) {
-        pendiente = carta to posicion
+    fun dejarAviso(borrada: CartaBorrada) {
+        pendiente = borrada
+    }
+
+    fun tomarPendiente(): CartaBorrada? {
+        val aviso = pendiente
+        pendiente = null
+        return aviso
     }
 
     fun mostrarAvisoPendiente(activity: AppCompatActivity, vista: View, alCambiar: () -> Unit) {
-        val (carta, posicion) = pendiente ?: return
-        pendiente = null
-        mostrarAviso(activity, vista, carta, posicion, alCambiar)
+        val borrada = tomarPendiente() ?: return
+        mostrarAviso(activity, vista, borrada) {
+            CartasRepositorio.restaurar(borrada.carta, borrada.posicion)
+            alCambiar()
+        }
     }
 
     fun mostrarAviso(
         activity: AppCompatActivity,
         vista: View,
-        carta: Carta,
-        posicion: Int,
-        alCambiar: () -> Unit
+        borrada: CartaBorrada,
+        alDeshacer: () -> Unit
     ) {
         val aviso = Snackbar.make(vista, R.string.carta_eliminada, Snackbar.LENGTH_LONG)
             .setAction(R.string.btn_deshacer) {
-                CartasRepositorio.restaurar(carta, posicion)
-                Log.d(TAG, "Carta restaurada: ${carta.codigo} (${carta.nombre})")
-                alCambiar()
+                Log.d(TAG, "Carta restaurada: ${borrada.carta.codigo} (${borrada.carta.nombre})")
+                alDeshacer()
             }
         val barra = activity.findViewById<View>(R.id.bottomNav)
         if (barra is BottomNavigationView && barra.isShown) {

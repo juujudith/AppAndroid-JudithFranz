@@ -6,7 +6,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 
 // Cartas de la coleccion
-object CartasRepositorio {
+object CartasRepositorio : FuenteCartas {
 
     private const val ARCHIVO_PREFS = "coleccion_cartas"
     private const val CLAVE_CARTAS = "cartas_moon_edition_3"
@@ -36,9 +36,9 @@ object CartasRepositorio {
         guardarEnMovil()
     }
 
-    fun todas(): List<Carta> = cartas.toList()
+    override fun todas(): List<Carta> = cartas.toList()
 
-    fun buscar(codigo: String): Carta? = cartas.find { it.codigo == codigo }
+    override fun buscar(codigo: String): Carta? = cartas.find { it.codigo == codigo }
 
     fun buscarPorCodigo(texto: String): Carta? {
         val limpio = texto.trim()
@@ -53,14 +53,14 @@ object CartasRepositorio {
     fun existe(codigo: String): Boolean = cartas.any { it.codigo == codigo }
 
     // Anadir carta
-    fun anadir(carta: Carta): Boolean {
+    override fun anadir(carta: Carta): Boolean {
         if (existe(carta.codigo)) return false
         cartas.add(carta)
         guardarEnMovil()
         return true
     }
 
-    fun modificar(codigoOriginal: String, carta: Carta): Boolean {
+    override fun modificar(codigoOriginal: String, carta: Carta): Boolean {
         val posicion = cartas.indexOfFirst { it.codigo == codigoOriginal }
         if (posicion == -1) return false
         val usadoPorOtra = cartas.any { it.codigo == carta.codigo && it.codigo != codigoOriginal }
@@ -70,7 +70,7 @@ object CartasRepositorio {
         return true
     }
 
-    fun eliminar(codigo: String): Int {
+    override fun eliminar(codigo: String): Int {
         val posicion = cartas.indexOfFirst { it.codigo == codigo }
         if (posicion == -1) return -1
         cartas.removeAt(posicion)
@@ -78,7 +78,7 @@ object CartasRepositorio {
         return posicion
     }
 
-    fun restaurar(carta: Carta, posicion: Int) {
+    override fun restaurar(carta: Carta, posicion: Int) {
         if (existe(carta.codigo)) return
         cartas.add(posicion.coerceIn(0, cartas.size), carta)
         guardarEnMovil()

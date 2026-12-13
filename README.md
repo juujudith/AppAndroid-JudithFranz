@@ -46,10 +46,10 @@ La app tiene dos barras. Las dos están programadas en un `object` de Kotlin, pa
 
 ### Barra inferior (`BarraInferior.kt`)
 
-1. Es un `BottomNavigationView` dentro de una tarjeta redonda (`barra_inferior.xml`).
-2. Es la misma en vertical y en horizontal. En horizontal tiene los iconos más pequeños.
-3. Su id es `bottomNav` y usa el menú `menu_bottom.xml` con tres botones: Home, Escáner y Ajustes.
-4. En el código la buscamos como `NavigationBarView`, que es la clase padre de `BottomNavigationView`.
+1. En vertical es un `BottomNavigationView` dentro de una tarjeta redonda (`barra_inferior.xml`).
+2. En horizontal usamos un `NavigationRailView` al lado izquierdo (`layout-land/barra_inferior.xml`). Así la lista tiene más alto.
+3. Los dos tienen el mismo id (`bottomNav`) y el mismo menú (`menu_bottom.xml`) con tres botones: Home, Escáner y Ajustes.
+4. En el código lo buscamos como `NavigationBarView`, que es la clase padre de los dos. Así el mismo código sirve para vertical y horizontal.
 5. `configurar(activity, seleccionado)` marca el botón de la pantalla actual y pone el listener. El listener devuelve `true` cuando maneja el botón, y cada vez que la pantalla vuelve a primer plano se marca otra vez su botón, para que no se quede marcado otro.
 6. Al pulsar otro botón se abre esa pantalla con `FLAG_ACTIVITY_CLEAR_TOP` y `FLAG_ACTIVITY_SINGLE_TOP`.
 7. Si la pantalla actual no es Home, se cierra con `finish()`. Así no se apilan pantallas.
@@ -87,23 +87,19 @@ Paso a paso:
 6. **Clic**: abre el detalle de la carta.
 7. **Pulsación larga**: sale un diálogo con Abrir, Modificar y Eliminar. Eliminar pide confirmación.
 8. **Deslizar (swipe)**: con `ItemTouchHelper` deslizas la carta a un lado. Mientras deslizas sale un fondo rojo con una papelera (`onChildDraw` con `ic_papelera.xml`). Al soltar sale el mismo diálogo de confirmación que en la pulsación larga. Si cancelas, la carta vuelve a su sitio (`notifyItemChanged`).
-9. **Deshacer**: después de borrar (con swipe, con pulsación larga o desde el Detalle) sale una Snackbar con **Deshacer**. La carta vuelve a su sitio con `CartasRepositorio.restaurar()`.
+9. **Deshacer**: después de borrar (con swipe, con pulsación larga o desde el Detalle) sale una Snackbar con **Deshacer**. La carta vuelve a su sitio con `CartasRepositorio.restaurar()`: en Home a través de `HomeViewModel.deshacer()`; en Repetidas y Escáner (sin ViewModel) lo llama directamente `BorradoCarta.mostrarAvisoPendiente()`.
 
-El diálogo y la Snackbar están en `BorradoCarta.kt`, así todas las pantallas borran igual.
+El diálogo y la Snackbar están en `BorradoCarta.kt`, así todas las pantallas borran igual. En Home y en el Detalle, el borrado y el deshacer los hacen los ViewModel y `BorradoCarta` solo enseña el diálogo y la Snackbar.
 Cuando se borra desde el Detalle, el Detalle se cierra con `finish()` y la pantalla de la que venías (Home, Repetidas o Escáner) enseña la Snackbar.
-La Snackbar solo se pega a la barra inferior si se ve. Con el teclado abierto sale sin anclar.
+La Snackbar solo se pega a la barra inferior si es la de abajo y se ve. En horizontal (barra lateral) o con el teclado abierto sale sin anclar.
 
 La pantalla Repetidas tiene su propio adapter (`RepetidaAdapter`) con su propio holder y su propia fila (`item_repetida.xml`).
 
-El buscador y los desplegables usan `FiltroCartas.filtrar()`. Es una función sin nada de Android, y por eso tiene tests.
+El buscador y los desplegables pasan por `HomeViewModel`, que usa `FiltroCartas.filtrar()`. Es una función sin nada de Android, y por eso tiene tests (ver [Home con ViewModel](#home-con-viewmodel-y-los-filtros)).
 Si el filtro no encuentra nada, sale un mensaje en vez de la lista vacía.
 
-Cada pantalla tiene un solo layout (carpeta `layout`) que sirve para vertical y horizontal:
-
-- El contenido va en un `ScrollView` o en un `RecyclerView`, así nada se pierde cuando hay poco alto.
-- En `values-land` cambian algunas medidas (por ejemplo, imágenes más pequeñas) y las columnas de las rejillas.
-- En Home los filtros van en dos filas en vertical y en una fila en horizontal (`orientacion_filtros`).
-
+En horizontal hay layouts propios (`layout-land`) para Home, Detalle, Editar, Ayuda, Escáner y Ajustes.
+Por ejemplo, en Detalle la imagen va a la izquierda y los datos y botones a la derecha.
 El filtro se mantiene al girar el móvil.
 
 ## Añadir, modificar y borrar
@@ -113,7 +109,7 @@ El filtro se mantiene al girar el móvil.
 - Si el código ya existe en otra carta, sale un error en el campo del código.
 - Borrar se puede hacer desde el detalle o desde la lista. Siempre pide confirmación, escribe un `Log.d` y enseña la Snackbar con Deshacer.
 - Para ver los logs: Logcat en Android Studio, filtrando por `HomeActivity`, `CardActivity`, `EditarCartaActivity`, `EscanerActivity` o `BorradoCarta` (al deshacer).
-- Todo pasa por `CartasRepositorio`. Las cartas se guardan como JSON con `CartasJson` en SharedPreferences.
+- Home, Detalle y Editar no tocan `CartasRepositorio` para cambiar cartas: añadir, modificar, borrar y deshacer pasan por `HomeViewModel`, `CartaViewModel` y `EditarCartaViewModel`, y estos usan `CartasRepositorio`. Repetidas y Escáner todavía no tienen ViewModel y usan `CartasRepositorio` directamente. Las cartas se guardan como JSON con `CartasJson` en SharedPreferences.
 
 ## ViewModel y LiveData (MVVM)
 
@@ -141,6 +137,49 @@ Qué comprueba cada campo:
 | Registro | Confirmar | Obligatoria e igual a la contraseña | `error_campo_obligatorio`, `error_password_distinta` |
 
 Solo se comprueba el formato de los datos: no hay servidor ni base de datos de usuarios, así que el registro no guarda nada y el login acepta cualquier email válido con una contraseña.
+
+## Home con ViewModel y los filtros
+
+Las pantallas de cartas siguen el mismo patrón que el login: la Activity pinta y envía eventos, y el ViewModel decide y guarda el estado.
+
+| ViewModel | Pantalla | Qué hace |
+|---|---|---|
+| `HomeViewModel` | `HomeActivity` | Lista, filtros, borrar y deshacer |
+| `CartaViewModel` | `CardActivity` (Detalle) | Carta que se ve, sumar, restar, la tengo y borrar |
+| `EditarCartaViewModel` | `EditarCartaActivity` | Validar el formulario, añadir y modificar |
+
+### `HomeViewModel`
+
+1. Hereda de `ViewModel` y se coge con `by viewModels()`. Así el filtro y la lista sobreviven al girar el móvil.
+2. `MutableLiveData` **privados** y `LiveData` **públicos**, como en `LoginViewModel`:
+   - `filtro: LiveData<FiltroHome>`: texto, rareza y posesión actuales.
+   - `cartas: LiveData<List<Carta>>`: las cartas que pasan el filtro. La Activity hace `submitList()` y enseña el mensaje de lista vacía.
+   - `cartaEliminada: LiveData<CartaBorrada?>`: la carta recién borrada y su posición. La Activity enseña la Snackbar y llama a `avisoMostrado()`, así no sale otra vez al girar.
+3. Eventos que envía la Activity:
+   - `cambiarTexto(texto)`: al escribir en el buscador o pulsar buscar.
+   - `cambiarRareza(rareza)`: la posición 0 del desplegable ("todas") se envía como `null`.
+   - `cambiarPosesion(posesion)`: `POSESION_TODAS`, `POSESION_TENGO` o `POSESION_FALTAN`.
+   - `refrescar()`: en `onResume`, para ver los cambios hechos en Editar o en el Detalle.
+   - `eliminar(carta)`: después del diálogo de confirmar (swipe o pulsación larga).
+   - `deshacer(borrada)`: botón Deshacer de la Snackbar.
+   - `avisarBorrado(borrada)`: si se ha borrado en el Detalle, Home recoge el aviso (`BorradoCarta.tomarPendiente()`) y se lo pasa al ViewModel.
+4. Lo que sigue en la Activity es solo vista: el `ItemTouchHelper` (dibujar el fondo rojo, `notifyItemChanged` al cancelar), los diálogos, la Snackbar, el teclado y abrir otras pantallas.
+5. El ViewModel no usa `Context`: recibe la colección como `FuenteCartas` (una interfaz). En la app es `CartasRepositorio` (valor por defecto) y en los tests una lista en memoria (`FuenteCartasFalsa`).
+
+### Los filtros
+
+- `FiltroCartas.filtrar(cartas, texto, rareza, posesion)` devuelve las cartas que cumplen **los tres** filtros a la vez:
+  - **Texto**: busca en el código y en el nombre, sin mayúsculas y sin espacios al principio y al final. Vacío = todas.
+  - **Rareza**: igual a la rareza de la carta, sin mayúsculas. `null` o vacío = todas.
+  - **Posesión**: `POSESION_TODAS` (0), `POSESION_TENGO` (1) o `POSESION_FALTAN` (2). Son las posiciones del desplegable.
+- El filtro se guarda en `HomeViewModel` como `FiltroHome`. Cada vez que cambia algo, el ViewModel vuelve a filtrar y publica la lista en `cartas`.
+- Al girar, el ViewModel sigue vivo con su filtro y su lista. Android restaura el texto y los desplegables y vuelven a enviar el mismo valor, así que no cambia nada.
+- También se filtra después de borrar o deshacer, así la lista siempre respeta el filtro.
+
+### Detalle y Editar
+
+- `CartaViewModel`: `cargar(codigo)` solo la primera vez, `sumar()`, `restar()`, `cambiarTengo()`, `eliminar()` y `cambiarCodigo()` al volver de Editar. Publica `carta` (si es `null`, la pantalla se cierra) y `cartaEliminada` (la pantalla deja el aviso para la pantalla de antes y se cierra).
+- `EditarCartaViewModel`: `iniciar()`, `guardar(...)` con los textos del formulario y `borrarError(campo)`. Publica un error por campo (`Int?` de `strings.xml`), `cartaGuardada` para el Toast y el `finish()`, y `primerCampoConError()` (`CampoCarta`) para hacer scroll. Los errores ya no se pierden al girar.
 
 ## Splash
 
@@ -227,6 +266,9 @@ En `app/src/test` hay tests unitarios que no necesitan emulador:
 - `CartasJsonTest`: pasar las cartas a JSON y volver, leer el catálogo y leer un JSON viejo al que le faltan campos.
 - `LoginViewModelTest` y `RegisterViewModelTest`: campos vacíos, email inválido, contraseña corta, contraseñas distintas, datos correctos, que el evento se consuma, que `borrarError...` quite solo su error y que `primerCampoConError()` devuelva el campo correcto. Usan `InstantTaskExecutorRule` (`androidx.arch.core:core-testing`) para que `LiveData` funcione sin emulador.
 - `ValidacionesTest`: `esEmailValido()` con email vacío, con espacios, sin dominio completo y correcto.
+- `HomeViewModelTest`: lista inicial, filtro por texto, rareza y posesión (y combinados), lista vacía, borrar (con y sin filtro), borrar una carta que no existe, consumir el aviso, deshacer, aviso del Detalle y refrescar.
+- `CartaViewModelTest` y `EditarCartaViewModelTest`: sumar, restar, la tengo, borrar, cambiar de código, errores del formulario, añadir, modificar, código repetido y consumir el evento.
+- Los tres usan `FuenteCartasFalsa`, una colección en memoria, así no hace falta SharedPreferences.
 
 Para que `CartasJsonTest` funcione sin emulador añadimos `org.json` solo para los tests (`testImplementation`).
 

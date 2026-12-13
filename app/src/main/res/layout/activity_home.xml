@@ -38,8 +38,7 @@
             android:id="@+id/layoutFiltros"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="@integer/orientacion_filtros"
-            android:baselineAligned="false"
+            android:orientation="vertical"
             android:paddingBottom="@dimen/espacio_ml">
 
             <!-- Fila 1: Buscador por Código o Nombre -->
@@ -47,8 +46,6 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginBottom="@dimen/espacio_m"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -87,8 +84,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="@dimen/filtros_separacion_horizontal"
+                android:layout_marginTop="@dimen/espacio_m"
                 android:orientation="horizontal">
 
                 <!-- Filtro por Rareza / Tier -->

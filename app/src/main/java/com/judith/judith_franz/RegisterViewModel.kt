@@ -12,15 +12,10 @@ class RegisterViewModel : ViewModel() {
     private val _errorConfirmar = MutableLiveData<Int?>()
     private val _registroCorrecto = MutableLiveData(false)
 
-
     val errorNombre: LiveData<Int?> = _errorNombre
-
     val errorEmail: LiveData<Int?> = _errorEmail
-
     val errorPassword: LiveData<Int?> = _errorPassword
-
     val errorConfirmar: LiveData<Int?> = _errorConfirmar
-
     val registroCorrecto: LiveData<Boolean> = _registroCorrecto
 
     fun registrar(nombre: String, email: String, password: String, confirmar: String) {

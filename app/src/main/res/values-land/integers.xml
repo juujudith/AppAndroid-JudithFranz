@@ -2,6 +2,4 @@
 <resources>
     <integer name="columnas_cartas">4</integer>
     <integer name="columnas_temas">4</integer>
-    <!-- 0 = filtros en una fila -->
-    <integer name="orientacion_filtros">0</integer>
 </resources>

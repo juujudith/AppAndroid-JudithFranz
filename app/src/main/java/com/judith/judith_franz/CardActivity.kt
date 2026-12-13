@@ -11,6 +11,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.ViewCompat
@@ -18,7 +19,6 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.color.MaterialColors
 import java.util.Locale
 
-// Ver una carta
 class CardActivity : AppCompatActivity() {
 
     companion object {
@@ -26,7 +26,7 @@ class CardActivity : AppCompatActivity() {
         private const val TAG = "CardActivity"
     }
 
-    private lateinit var codigo: String
+    private val viewModel: CartaViewModel by viewModels()
 
     private lateinit var ivCarta: ImageView
     private lateinit var tvNombre: TextView
@@ -41,7 +41,7 @@ class CardActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { resultado ->
         if (resultado.resultCode == Activity.RESULT_OK) {
-            resultado.data?.getStringExtra(EXTRA_CODIGO)?.let { codigo = it }
+            resultado.data?.getStringExtra(EXTRA_CODIGO)?.let { viewModel.cambiarCodigo(it) }
         }
     }
 
@@ -60,7 +60,7 @@ class CardActivity : AppCompatActivity() {
             finish()
             return
         }
-        codigo = codigoRecibido
+        viewModel.cargar(codigoRecibido)
 
         BarraSuperior.configurar(this, conAtras = true)
 
@@ -74,56 +74,58 @@ class CardActivity : AppCompatActivity() {
         tvCantidad = findViewById(R.id.tvCantidadCarta)
 
         findViewById<ImageButton>(R.id.btnSumarRepetida).setOnClickListener {
-            actualizar { it.conCantidad(it.cantidad + 1) }
+            registrarCambio(viewModel.sumar())
         }
         findViewById<ImageButton>(R.id.btnRestarRepetida).setOnClickListener {
-            actualizar { it.conCantidad(it.cantidad - 1) }
+            registrarCambio(viewModel.restar())
         }
 
         findViewById<Button>(R.id.btnModificarCarta).setOnClickListener {
+            val carta = viewModel.carta.value ?: return@setOnClickListener
             val intent = Intent(this, EditarCartaActivity::class.java)
-                .putExtra(EXTRA_CODIGO, codigo)
+                .putExtra(EXTRA_CODIGO, carta.codigo)
             editarCarta.launch(intent)
         }
 
         findViewById<Button>(R.id.btnBorrarCarta).setOnClickListener { confirmarEliminar() }
+
+        observarViewModel()
+    }
+
+    // Escucha lo que dice el ViewModel
+    private fun observarViewModel() {
+        viewModel.carta.observe(this) { carta ->
+            if (carta == null) finish() else mostrarCarta(carta)
+        }
+        viewModel.cartaEliminada.observe(this) { borrada ->
+            if (borrada != null) {
+                viewModel.borradoConsumido()
+                Log.d(TAG, "Carta eliminada: ${borrada.carta.codigo} (${borrada.carta.nombre})")
+                BorradoCarta.dejarAviso(borrada)
+                finish()
+            }
+        }
     }
 
     // Pregunta antes de borrar
     private fun confirmarEliminar() {
-        val carta = CartasRepositorio.buscar(codigo) ?: return
-        BorradoCarta.confirmar(this, carta, alConfirmar = { eliminar(carta) })
-    }
-
-    private fun eliminar(carta: Carta) {
-        val posicion = CartasRepositorio.eliminar(carta.codigo)
-        if (posicion == -1) return
-        Log.d(TAG, "Carta eliminada: ${carta.codigo} (${carta.nombre})")
-        BorradoCarta.dejarAviso(carta, posicion)
-        finish()
+        val carta = viewModel.carta.value ?: return
+        BorradoCarta.confirmar(this, carta, alConfirmar = { viewModel.eliminar() })
     }
 
     override fun onResume() {
         super.onResume()
-        mostrarCarta()
+        viewModel.refrescar()
     }
 
-    // Guarda el cambio
-    private fun actualizar(cambio: (Carta) -> Carta) {
-        val carta = CartasRepositorio.buscar(codigo) ?: return
-        val nueva = cambio(carta)
-        if (CartasRepositorio.modificar(codigo, nueva)) {
+    private fun registrarCambio(guardado: Boolean) {
+        val nueva = viewModel.carta.value ?: return
+        if (guardado) {
             Log.d(TAG, "Carta modificada desde el detalle: ${nueva.codigo} cantidad=${nueva.cantidad} tengo=${nueva.tengo}")
         }
-        mostrarCarta()
     }
 
-    private fun mostrarCarta() {
-        val carta = CartasRepositorio.buscar(codigo)
-        if (carta == null) {
-            finish()
-            return
-        }
+    private fun mostrarCarta(carta: Carta) {
 
         ivCarta.cargarCarta(carta)
         ivCarta.contentDescription = getString(R.string.desc_imagen_carta, carta.nombre, carta.codigo)
@@ -146,7 +148,7 @@ class CardActivity : AppCompatActivity() {
         switchTengo.setOnCheckedChangeListener(null)
         switchTengo.isChecked = carta.tengo
         switchTengo.setOnCheckedChangeListener { _, marcado ->
-            actualizar { it.conTengo(marcado) }
+            registrarCambio(viewModel.cambiarTengo(marcado))
         }
     }
 }
