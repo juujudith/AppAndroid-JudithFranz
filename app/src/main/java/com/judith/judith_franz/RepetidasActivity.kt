@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -12,6 +13,8 @@ import androidx.recyclerview.widget.RecyclerView
 
 // Lista de repetidas
 class RepetidasActivity : AppCompatActivity() {
+
+    private val viewModel: RepetidasViewModel by viewModels()
 
     private lateinit var rvRepetidas: RecyclerView
     private lateinit var tvVacio: TextView
@@ -37,20 +40,23 @@ class RepetidasActivity : AppCompatActivity() {
         rvRepetidas = findViewById(R.id.rvRepetidas)
         tvVacio = findViewById(R.id.tvRepetidasVacio)
         rvRepetidas.adapter = adapter
+
+        viewModel.repetidas.observe(this) { repetidas ->
+            adapter.submitList(repetidas)
+            val vacia = repetidas.isEmpty()
+            tvVacio.visibility = if (vacia) View.VISIBLE else View.GONE
+            rvRepetidas.visibility = if (vacia) View.GONE else View.VISIBLE
+        }
     }
 
     // Recarga la lista
     override fun onResume() {
         super.onResume()
-        refrescar()
-        BorradoCarta.mostrarAvisoPendiente(this, findViewById(R.id.main)) { refrescar() }
-    }
-
-    private fun refrescar() {
-        val repetidas = CartasRepositorio.repetidas()
-        adapter.submitList(repetidas)
-        val vacia = repetidas.isEmpty()
-        tvVacio.visibility = if (vacia) View.VISIBLE else View.GONE
-        rvRepetidas.visibility = if (vacia) View.GONE else View.VISIBLE
+        viewModel.refrescar()
+        BorradoCarta.tomarPendiente()?.let { borrada ->
+            BorradoCarta.mostrarAviso(this, findViewById(R.id.main), borrada) {
+                viewModel.deshacer(borrada)
+            }
+        }
     }
 }

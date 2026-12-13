@@ -136,6 +136,8 @@ class CardActivity : AppCompatActivity() {
         tvCodigo.text = carta.codigo
         tvEdicion.text = carta.edicion
         tvCantidad.text = String.format(Locale.getDefault(), "%d", carta.cantidad)
+        tvCantidad.contentDescription =
+            resources.getQuantityString(R.plurals.desc_cantidad_carta, carta.cantidad, carta.cantidad)
 
         if (carta.tengo) {
             tvEstado.setText(R.string.estado_en_coleccion)

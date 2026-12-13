@@ -85,18 +85,16 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/espacio_m"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
                 <!-- Filtro por Rareza / Tier -->
                 <!-- Filtro por posesión -->
                 <Spinner
                     android:id="@+id/spinnerFiltroRareza"
                     android:entries="@array/filtro_rareza"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/objetivo_tactil_minimo"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="@dimen/espacio_xs"
                     android:background="@drawable/bg_filtro_input"
                     android:paddingHorizontal="@dimen/espacio_m"
                     android:contentDescription="@string/desc_filtro_rareza" />
@@ -105,11 +103,10 @@
                 <Spinner
                     android:id="@+id/spinnerFiltroTengo"
                     android:entries="@array/filtro_tengo"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/objetivo_tactil_minimo"
-                    android:layout_weight="1"
-                    android:layout_marginStart="@dimen/espacio_xs"
+                    android:layout_marginTop="@dimen/espacio_xs"
                     android:background="@drawable/bg_filtro_input"
                     android:paddingHorizontal="@dimen/espacio_m"
                     android:contentDescription="@string/desc_filtro_tengo" />

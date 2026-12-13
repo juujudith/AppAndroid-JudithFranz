@@ -7,7 +7,6 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 
-// Carta borrada y la posición donde estaba, para poder deshacer
 data class CartaBorrada(val carta: Carta, val posicion: Int)
 
 object BorradoCarta {
@@ -45,14 +44,6 @@ object BorradoCarta {
         val aviso = pendiente
         pendiente = null
         return aviso
-    }
-
-    fun mostrarAvisoPendiente(activity: AppCompatActivity, vista: View, alCambiar: () -> Unit) {
-        val borrada = tomarPendiente() ?: return
-        mostrarAviso(activity, vista, borrada) {
-            CartasRepositorio.restaurar(borrada.carta, borrada.posicion)
-            alCambiar()
-        }
     }
 
     fun mostrarAviso(

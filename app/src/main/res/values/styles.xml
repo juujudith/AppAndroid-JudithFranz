@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <style name="TextoSeccion">
+        <item name="android:accessibilityHeading" tools:targetApi="28">true</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">?attr/temaTexto</item>
         <item name="android:textSize">18sp</item>

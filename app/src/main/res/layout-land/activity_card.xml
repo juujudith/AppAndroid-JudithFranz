@@ -105,6 +105,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
+                        android:screenReaderFocusable="true"
+                        tools:targetApi="28"
                         android:gravity="center_vertical">
 
                         <TextView
@@ -134,6 +136,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/espacio_s"
                         android:orientation="horizontal"
+                        android:screenReaderFocusable="true"
+                        tools:targetApi="28"
                         android:gravity="center_vertical">
 
                         <TextView
@@ -222,6 +226,7 @@
 
                         <TextView
                             android:id="@+id/tvCantidadCarta"
+                            android:accessibilityLiveRegion="polite"
                             android:layout_width="wrap_content"
                             android:minWidth="@dimen/ancho_minimo_contador"
                             android:layout_height="wrap_content"

@@ -87,9 +87,9 @@ Paso a paso:
 6. **Clic**: abre el detalle de la carta.
 7. **Pulsación larga**: sale un diálogo con Abrir, Modificar y Eliminar. Eliminar pide confirmación.
 8. **Deslizar (swipe)**: con `ItemTouchHelper` deslizas la carta a un lado. Mientras deslizas sale un fondo rojo con una papelera (`onChildDraw` con `ic_papelera.xml`). Al soltar sale el mismo diálogo de confirmación que en la pulsación larga. Si cancelas, la carta vuelve a su sitio (`notifyItemChanged`).
-9. **Deshacer**: después de borrar (con swipe, con pulsación larga o desde el Detalle) sale una Snackbar con **Deshacer**. La carta vuelve a su sitio con `CartasRepositorio.restaurar()`: en Home a través de `HomeViewModel.deshacer()`; en Repetidas y Escáner (sin ViewModel) lo llama directamente `BorradoCarta.mostrarAvisoPendiente()`.
+9. **Deshacer**: después de borrar (con swipe, con pulsación larga o desde el Detalle) sale una Snackbar con **Deshacer**. La carta vuelve a su sitio con `CartasRepositorio.restaurar()`: a través del `deshacer()` del ViewModel de Home, Repetidas o Escáner.
 
-El diálogo y la Snackbar están en `BorradoCarta.kt`, así todas las pantallas borran igual. En Home y en el Detalle, el borrado y el deshacer los hacen los ViewModel y `BorradoCarta` solo enseña el diálogo y la Snackbar.
+El diálogo y la Snackbar están en `BorradoCarta.kt`, así todas las pantallas borran igual. En Home, Detalle, Repetidas y Escáner, el borrado y el deshacer los hacen los ViewModel y `BorradoCarta` solo enseña el diálogo y la Snackbar.
 Cuando se borra desde el Detalle, el Detalle se cierra con `finish()` y la pantalla de la que venías (Home, Repetidas o Escáner) enseña la Snackbar.
 La Snackbar solo se pega a la barra inferior si es la de abajo y se ve. En horizontal (barra lateral) o con el teclado abierto sale sin anclar.
 
@@ -109,7 +109,7 @@ El filtro se mantiene al girar el móvil.
 - Si el código ya existe en otra carta, sale un error en el campo del código.
 - Borrar se puede hacer desde el detalle o desde la lista. Siempre pide confirmación, escribe un `Log.d` y enseña la Snackbar con Deshacer.
 - Para ver los logs: Logcat en Android Studio, filtrando por `HomeActivity`, `CardActivity`, `EditarCartaActivity`, `EscanerActivity` o `BorradoCarta` (al deshacer).
-- Home, Detalle y Editar no tocan `CartasRepositorio` para cambiar cartas: añadir, modificar, borrar y deshacer pasan por `HomeViewModel`, `CartaViewModel` y `EditarCartaViewModel`, y estos usan `CartasRepositorio`. Repetidas y Escáner todavía no tienen ViewModel y usan `CartasRepositorio` directamente. Las cartas se guardan como JSON con `CartasJson` en SharedPreferences.
+- Las pantallas de cartas no tocan `CartasRepositorio`: pasan por su ViewModel, y este usa `CartasRepositorio`. Las cartas se guardan como JSON con `CartasJson` en SharedPreferences.
 
 ## ViewModel y LiveData (MVVM)
 
@@ -147,6 +147,8 @@ Las pantallas de cartas siguen el mismo patrón que el login: la Activity pinta 
 | `HomeViewModel` | `HomeActivity` | Lista, filtros, borrar y deshacer |
 | `CartaViewModel` | `CardActivity` (Detalle) | Carta que se ve, sumar, restar, la tengo y borrar |
 | `EditarCartaViewModel` | `EditarCartaActivity` | Validar el formulario, añadir y modificar |
+| `RepetidasViewModel` | `RepetidasActivity` | Lista de repetidas y deshacer |
+| `EscanerViewModel` | `EscanerActivity` | Buscar el código, error del campo y guardar automáticamente |
 
 ### `HomeViewModel`
 
@@ -216,9 +218,9 @@ Así la app se ve igual siempre, y quien quiera la app oscura elige un tema "Dar
 - **Tarjetas agrupadas**: cada carta de Home y de Repetidas, y cada tema, se lee de una vez con TalkBack. La tarjeta tiene una descripción con todo (por ejemplo nombre, código, rareza y si la tienes) y lo de dentro está oculto para TalkBack (`noHideDescendants`), así no se lee dos veces.
 - **Autofill**: correo y contraseña tienen `autofillHints` (`emailAddress`, `password`, `newPassword`, `username`). Los campos que no tiene sentido autocompletar tienen `importantForAutofill="no"`.
 - **Errores**: salen dentro del campo (`TextInputLayout`), con texto, y se borran al escribir.
-- **Mensajes**: la lista vacía y los errores se anuncian solos (`accessibilityLiveRegion`).
+- **Mensajes**: la lista vacía, los errores y la cantidad del Detalle se anuncian solos (`accessibilityLiveRegion`).
 - **Acción alternativa al swipe**: deslizar no es fácil para todo el mundo. Por eso borrar también se puede hacer con la pulsación larga o con el botón Borrar del detalle. Con TalkBack, la pulsación larga se anuncia como "Más acciones".
-- **Cabeceras**: los títulos de las secciones de Ajustes son cabeceras (`accessibilityHeading`).
+- **Cabeceras**: los títulos de Ajustes y Ayuda son cabeceras (`accessibilityHeading`).
 - **Fuente**: quitamos la fuente Nunito ExtraLight porque era muy fina. Ahora usamos la fuente del sistema (normal y medium).
 - **Contraste**: todos los textos tienen al menos 4,5:1 con su fondo en los 13 temas (tabla de abajo).
 
@@ -252,8 +254,6 @@ Se ejecuta así: `python docs/contraste.py`.
 - 48dp: revisando los layouts (`minHeight` y `minWidth` con `objetivo_tactil_minimo`).
 - Autofill: revisando que cada campo tiene `autofillHints` o `importantForAutofill="no"`.
 - Pendiente de comprobar en el emulador:
-  - letra al 200 %,
-  - TalkBack,
   - pantalla en horizontal,
   - un móvil con API 24.
 
@@ -268,7 +268,8 @@ En `app/src/test` hay tests unitarios que no necesitan emulador:
 - `ValidacionesTest`: `esEmailValido()` con email vacío, con espacios, sin dominio completo y correcto.
 - `HomeViewModelTest`: lista inicial, filtro por texto, rareza y posesión (y combinados), lista vacía, borrar (con y sin filtro), borrar una carta que no existe, consumir el aviso, deshacer, aviso del Detalle y refrescar.
 - `CartaViewModelTest` y `EditarCartaViewModelTest`: sumar, restar, la tengo, borrar, cambiar de código, errores del formulario, añadir, modificar, código repetido y consumir el evento.
-- Los tres usan `FuenteCartasFalsa`, una colección en memoria, así no hace falta SharedPreferences.
+- `RepetidasViewModelTest` y `EscanerViewModelTest`: lista de repetidas, buscar por código, errores, guardar automáticamente y deshacer.
+- Los ViewModel de cartas usan `FuenteCartasFalsa`, una colección en memoria, así no hace falta SharedPreferences.
 
 Para que `CartasJsonTest` funcione sin emulador añadimos `org.json` solo para los tests (`testImplementation`).
 
@@ -278,10 +279,6 @@ Se pasan con botón derecho en `app/src/test` → **Run Tests**, o con `gradlew 
 
 Lo que hay que comprobar a mano en el emulador antes de entregar (marcar cuando esté hecho):
 
-- [ ] Letra al 200 % (Ajustes del móvil → Pantalla → Tamaño de fuente): nada se corta en Login, Home, Detalle, Editar y Ajustes.
-- [ ] TalkBack en Home: se leen los filtros, las cartas y la barra inferior; la pulsación larga sale como "Más acciones".
-- [ ] TalkBack en Detalle: se leen la imagen, el interruptor, sumar, restar, Modificar y Borrar.
-- [ ] TalkBack en Editar: se leen los campos y los errores.
 - [ ] Móvil o emulador con API 24: la app abre, el splash va al login y se puede navegar.
 - [ ] Swipe en Home: la carta se borra, sale la Snackbar y Deshacer la vuelve a poner.
 - [ ] Teclado abierto en el último campo de Login y Registro: se ven el campo, el error y el botón.

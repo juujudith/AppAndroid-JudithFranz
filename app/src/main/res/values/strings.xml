@@ -59,8 +59,8 @@
     <string name="txt_ayuda_login">¿Primera vez? Ver la ayuda</string>
 
     <!-- HOME -->
-    <string name="home_titulo">Moon Edition Series 3</string>
-    <string name="hint_buscar">Buscar por código o nombre…</string>
+    <string name="home_titulo">Moon Album</string>
+    <string name="hint_buscar">Código o nombre</string>
     <string name="desc_filtro_rareza">Filtrar por rareza o tier</string>
     <string name="desc_filtro_tengo">Filtrar por cartas que tengo o me faltan</string>
     <string name="desc_anadir_carta">Añadir una carta nueva</string>
@@ -196,4 +196,8 @@
     <string name="desc_estado_falta">me falta</string>
     <string name="desc_tema">Tema %1$s</string>
     <string name="desc_tema_en_uso">Tema %1$s, en uso</string>
+    <plurals name="desc_cantidad_carta">
+        <item quantity="one">%1$d copia</item>
+        <item quantity="other">%1$d copias</item>
+    </plurals>
 </resources>

@@ -40,16 +40,6 @@ object CartasRepositorio : FuenteCartas {
 
     override fun buscar(codigo: String): Carta? = cartas.find { it.codigo == codigo }
 
-    fun buscarPorCodigo(texto: String): Carta? {
-        val limpio = texto.trim()
-        if (limpio.isEmpty()) return null
-        cartas.find { it.codigo.equals(limpio, ignoreCase = true) }?.let { return it }
-        val parecidas = cartas.filter { it.codigo.contains(limpio, ignoreCase = true) }
-        return parecidas.singleOrNull()
-    }
-
-    fun repetidas(): List<Carta> = cartas.filter { it.cantidad > 1 }
-
     fun existe(codigo: String): Boolean = cartas.any { it.codigo == codigo }
 
     // Anadir carta
